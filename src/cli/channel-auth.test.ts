@@ -310,6 +310,25 @@ describe("channel-auth", () => {
     );
   });
 
+  it.each(["工作", "!!!", "__proto__"])(
+    "rejects an explicit logout account %j instead of clearing the default account",
+    async (account) => {
+      await expect(runChannelLogout({ channel: "whatsapp", account }, runtime)).rejects.toThrow(
+        "--account",
+      );
+
+      expectNoCalls(mocks.callGateway, mocks.logoutAccount, runtime.log);
+    },
+  );
+
+  it("keeps an omitted logout account on the default-selection path", async () => {
+    await runChannelLogout({ channel: "whatsapp" }, runtime);
+
+    expectCall(mocks.callGateway, {
+      params: { channel: "whatsapp", accountId: "default-account" },
+    });
+  });
+
   it("reports completed local logout with other credentials still active", async () => {
     unreachableGateway();
     mocks.logoutAccount.mockResolvedValue({ cleared: false, loggedOut: false });

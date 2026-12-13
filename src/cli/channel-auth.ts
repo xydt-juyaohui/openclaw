@@ -20,10 +20,12 @@ import { setVerbose } from "../globals.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { isBlockedObjectKey } from "../infra/prototype-keys.js";
 import { commitConfigWithPendingPluginInstalls } from "../plugins/install-record-commit.js";
+import { normalizeOptionalAccountId } from "../routing/account-id.js";
 import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
 import { GATEWAY_CLIENT_MODES, GATEWAY_CLIENT_NAMES } from "../utils/message-channel.js";
 import { formatCliCommand } from "./command-format.js";
 import { formatUnsupportedChannelActionMessage } from "./error-format.js";
+import { throwExpectedCliError } from "./expected-cli-error.js";
 
 type ChannelAuthOptions = {
   agent?: string;
@@ -47,6 +49,23 @@ function unsupportedChannelAuth(channel: string, action: ChannelAuthMode): Error
 
 function supportsChannelAuthMode(plugin: ChannelPlugin, mode: ChannelAuthMode): boolean {
   return mode === "login" ? Boolean(plugin.auth?.login) : Boolean(plugin.gateway?.logoutAccount);
+}
+
+// Channel auth resolves an unusable account ID to the default account, so an
+// explicit `--account` that cannot be represented must fail before any session
+// is cleared. Omission still selects the default account.
+function resolveRequestedAccountId(account: string | undefined): string | undefined {
+  const requested = parseAccountSelector(account);
+  if (requested === undefined) {
+    return undefined;
+  }
+  const accountId = normalizeOptionalAccountId(requested);
+  if (!accountId) {
+    throwExpectedCliError(
+      `Invalid --account. Use an account ID from ${formatCliCommand("openclaw channels list --json")}.`,
+    );
+  }
+  return accountId;
 }
 
 async function isConfiguredAuthPlugin(
@@ -120,6 +139,9 @@ async function resolveChannelPluginForMode(
 ) {
   parseAccountSelector(opts.account);
   parseChannelSelector(opts.channel);
+  if (mode === "logout") {
+    resolveRequestedAccountId(opts.account);
+  }
   const writeSnapshot = await requireValidConfigForWrite(runtime);
   if (!writeSnapshot) {
     return null;
@@ -269,7 +291,7 @@ export async function runChannelLogout(
   }
   // Prefer the live gateway so logout also stops any active channel runtime.
   const accountId =
-    normalizeOptionalString(opts.account) || resolveChannelDefaultAccountId({ plugin, cfg });
+    resolveRequestedAccountId(opts.account) || resolveChannelDefaultAccountId({ plugin, cfg });
   let result: { cleared: boolean; loggedOut?: boolean } | null;
   const channelId = plugin.id;
   try {

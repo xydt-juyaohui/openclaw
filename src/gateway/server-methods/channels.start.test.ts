@@ -324,6 +324,23 @@ describe("channelsHandlers channels.logout", () => {
     });
   });
 
+  it.each(["工作", "!!!", "__proto__"])(
+    "rejects the unusable account %j instead of clearing the default account",
+    async (accountId) => {
+      const logoutAccount = vi.fn(async () => ({ cleared: true, loggedOut: true }));
+      mocks.getChannelPlugin.mockReturnValue({ ...pluginBase, gateway: { logoutAccount } });
+      const options = createOptions({ channel: "whatsapp", accountId }, { stopChannel: vi.fn() });
+      await invoke("logout", options);
+
+      expect(options.respond).toHaveBeenCalledWith(false, undefined, {
+        code: "INVALID_REQUEST",
+        message: "invalid channels.logout account id",
+      });
+      expect(logoutAccount).not.toHaveBeenCalled();
+      expect(options.context.stopChannel).not.toHaveBeenCalled();
+    },
+  );
+
   it("does not clear channel auth when runtime teardown fails", async () => {
     const stopChannel = vi.fn(async () => {
       throw new Error("stop failed");

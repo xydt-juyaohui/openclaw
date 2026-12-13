@@ -31,6 +31,7 @@ import { resolveUnavailableChannelAccountSnapshot } from "../../channels/status/
 import { readConfigFileSnapshot } from "../../config/config.js";
 import { getChannelActivity } from "../../infra/channel-activity.js";
 import { collectChannelStatusIssues } from "../../infra/channels-status-issues.js";
+import { normalizeOptionalAccountId } from "../../routing/account-id.js";
 import { DEFAULT_ACCOUNT_ID } from "../../routing/session-key.js";
 import { isAccountEnabled } from "../../shared/account-enabled.js";
 import { runTasksWithConcurrency } from "../../utils/run-with-concurrency.js";
@@ -81,6 +82,17 @@ function resolveChannelOperationParams(params: {
           ? `unknown channel ${channelId}`
           : `channel ${channelId} does not support logout`;
     respondError(params.respond, ErrorCodes.INVALID_REQUEST, message);
+    return null;
+  }
+  // Logout resolves an unusable account id to the default account, so an
+  // explicit id that cannot be represented must not clear another session.
+  const requestedAccountId = rawParams.accountId;
+  if (
+    params.method === "channels.logout" &&
+    requestedAccountId !== undefined &&
+    !normalizeOptionalAccountId(requestedAccountId)
+  ) {
+    respondError(params.respond, ErrorCodes.INVALID_REQUEST, `invalid ${params.method} account id`);
     return null;
   }
   const unsupported =

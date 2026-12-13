@@ -79,6 +79,14 @@ it("rejects a display name with no usable account ID before deleting the default
   expect(requireValidConfigForWrite).not.toHaveBeenCalled();
 });
 
+it("rejects a display name with no usable account ID before logout clears the default session", async () => {
+  const run = runChannelMutation("logout", { channel: "telegram", account: "客服" });
+
+  await expect(run).rejects.toBeInstanceOf(ExpectedCliError);
+  await expect(run).rejects.toThrow("--account");
+  expect(requireValidConfigForWrite).not.toHaveBeenCalled();
+});
+
 const whitespace = [" ", "\t", "\r\n", "\u00a0", "\u3000"];
 const blankChannels = [
   "",
