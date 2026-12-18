@@ -605,6 +605,25 @@ describe("update formatting", () => {
     expect(line).not.toContain("deps ok");
   });
 
+  it.each([
+    [0, "last update fetch failed (network error)"],
+    [1_000_000, "last update fetch failed 5m ago (network error)"],
+  ])("dates a fetch failure only when it has a timestamp (%i)", (failedAtMs, expected) => {
+    now = failedAtMs + 300_000;
+    const line = formatUpdateOneLiner(
+      buildUpdate({
+        installKind: "git",
+        git: {
+          ...cleanGit,
+          countsCached: true,
+          stale: { reason: "fetch-failed", failedAtMs, detail: "network error", runId: "run" },
+        },
+      }),
+    );
+    expect(line).toContain(`update check stale: ${expected}`);
+    expect(line).not.toContain("last update fetch failed ago");
+  });
+
   it.each(["none", "registry", "cached-git"])("renders the %s update hint", (mode) => {
     const cached = mode === "cached-git";
     const latestVersion = mode === "none" ? VERSION : `${Number(VERSION.split(".")[0]) + 1}.0.0`;
