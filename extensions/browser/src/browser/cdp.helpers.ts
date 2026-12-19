@@ -50,12 +50,21 @@ export async function resolveCdpWebSocketDiscovery(
   if (isDirectCdpWebSocketEndpoint(cdpUrl)) {
     return { url: cdpUrl, discovered: false };
   }
-  const discoveryUrl = isWebSocketUrl(cdpUrl)
-    ? normalizeCdpHttpBaseForJsonEndpoints(cdpUrl)
-    : cdpUrl;
+  // Discovery reads the origin's JSON endpoints, so the configured endpoint query (endpoint
+  // tokens, control flags) must not be sent to /json/version.
+  const discoveryOrigin = new URL(
+    normalizeCdpHttpBaseForJsonEndpoints(
+      isWebSocketUrl(cdpUrl) ? cdpUrl : appendCdpPath(cdpUrl, "/json/version"),
+    ),
+  );
+  const discoveryQuery = discoveryOrigin.search;
+  discoveryOrigin.search = "";
+  discoveryOrigin.hash = "";
+  const discoveryUrl = discoveryOrigin.toString();
   const advertisedUrl = await readWebSocketUrl(discoveryUrl);
   if (advertisedUrl) {
-    return { url: normalizeCdpWsUrl(advertisedUrl, discoveryUrl), discovered: true };
+    const endpoint = normalizeCdpWsUrl(advertisedUrl, `${discoveryUrl}${discoveryQuery}`);
+    return { url: endpoint, discovered: true };
   }
   return isWebSocketUrl(cdpUrl) ? { url: cdpUrl, discovered: false } : null;
 }

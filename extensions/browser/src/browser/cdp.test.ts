@@ -9,6 +9,7 @@ import {
   normalizeCdpWsUrl,
   redactCdpErrorText,
   resolveCdpTabOwnership,
+  resolveCdpWebSocketDiscovery,
 } from "./cdp.helpers.js";
 import { createTargetViaCdp, waitForCdpCommittedNavigationUrl } from "./cdp.js";
 import { createCdpFixture, cdpResult as result, pageReplies, wsUrl } from "./cdp.test-support.js";
@@ -402,6 +403,25 @@ it.each([
 
 it("normalizes malformed URL fallbacks", () => {
   expect(normalizeCdpHttpBaseForJsonEndpoints("ws://").startsWith("http:")).toBe(true);
+});
+
+it("discovers the browser websocket from the endpoint origin", async () => {
+  const browser = await startBrowser(pageReplies);
+  const endpoint = await resolveCdpWebSocketDiscovery(
+    `${browser.cdpUrl}/?token=endpoint-token`,
+    async (discoveryUrl) => {
+      const response = await fetch(discoveryUrl);
+      if (!response.ok) {
+        return undefined;
+      }
+      const version = (await response.json()) as { webSocketDebuggerUrl?: string };
+      return version.webSocketDebuggerUrl;
+    },
+  );
+
+  const wsUrl = new URL(endpoint?.url ?? "");
+  expect(`${wsUrl.origin}${wsUrl.pathname}`).toBe(browser.wsUrl);
+  expect(wsUrl.searchParams.get("token")).toBe("endpoint-token");
 });
 
 it("redacts embedded CDP URL credentials from dependency error prose", () => {
