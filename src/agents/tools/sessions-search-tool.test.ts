@@ -495,6 +495,15 @@ describe("sessions_search tool", () => {
         snippet: `${keyShaped} ${"x".repeat(400)}`,
       }),
     );
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    results.push(
+      hit({
+        messageId: "message-13",
+        snippet: "matching text",
+        metadata: { nested: circular },
+      }),
+    );
     const tool = createTool({ results });
 
     const limited = await search(tool, { limit: 2 });
